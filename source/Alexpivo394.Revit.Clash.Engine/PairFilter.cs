@@ -2,7 +2,9 @@ using Alexpivo394.Revit.Clash.Rules;
 
 namespace Alexpivo394.Revit.Clash.Engine;
 
-/// <summary>Фильтр пар элементов по матрице групп, исключениям наборов, соединениям MEP и вложенным семействам одного изделия.</summary>
+/// <summary>
+///     Фильтр пар элементов по матрице групп, исключениям наборов, связкам моделей, соединениям MEP и вложенным семействам одного изделия.
+/// </summary>
 internal sealed class PairFilter
 {
     private readonly ClashScene _scene;
@@ -11,6 +13,8 @@ internal sealed class PairFilter
     private readonly bool[] _enabled;
     private readonly float[] _tolerance;
     private readonly int _groupCount;
+    private readonly bool[]? _sameBundle;
+    private readonly int _modelCount;
 
     public PairFilter(ClashScene scene, ClashConfiguration config)
     {
@@ -19,6 +23,7 @@ internal sealed class PairFilter
         _ignoreConnected = config.IgnoreConnectedMep;
 
         foreach (var e in config.ExcludedSetPairs()) _exclusions.Add(Normalize(e.SetA, e.SetB));
+        (_sameBundle, _modelCount) = SameBundleMatrix(scene, config);
 
         _groupCount = scene.Groups.Count;
         _enabled = new bool[_groupCount * _groupCount];
@@ -52,11 +57,26 @@ internal sealed class PairFilter
         var ea = _scene.Elements[a];
         var eb = _scene.Elements[b];
         if (ea.ModelIndex == eb.ModelIndex && ea.Product == eb.Product) return false;
+        if (_sameBundle is not null && _sameBundle[ea.ModelIndex * _modelCount + eb.ModelIndex]) return false;
         if (_ignoreConnected && ea.ModelIndex == eb.ModelIndex && _scene.AreConnected(a, b)) return false;
         if (IsExcluded(ea.Sets, eb.Sets)) return false;
 
         toleranceMm = ToleranceOf(groupA, groupB);
         return true;
+    }
+
+    // Пары моделей сцены из одной связки; null — связок нет. Моделей в части десятки, матрица крошечная.
+    private static (bool[]? Same, int Count) SameBundleMatrix(ClashScene scene, ClashConfiguration config)
+    {
+        if (config.ModelBundles.Count == 0) return (null, 0);
+        var keys = new Dictionary<int, string>();
+        foreach (var element in scene.Elements) keys.TryAdd(element.ModelIndex, element.Ref.ModelKey);
+        var count = keys.Count == 0 ? 0 : keys.Keys.Max() + 1;
+        var same = new bool[count * count];
+        foreach (var (i, a) in keys)
+        foreach (var (j, b) in keys)
+            same[i * count + j] = config.SameBundle(a, b);
+        return (same, count);
     }
 
     // Пара исключается, только если исключено каждое сочетание наборов.
