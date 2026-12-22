@@ -1,9 +1,9 @@
 namespace Alexpivo394.Revit.Clash.Rules;
 
 /// <summary>Элемент конфигурации, который изменили оба пользователя по-разному.</summary>
-/// <param name="Key">Ключ элемента: <c>group:…</c>, <c>set:…</c>, <c>cell:…|…</c>, <c>exclusion:…|…</c>, <c>groupExclusion:набор|группа</c>, <c>flag:ignoreConnectedMep</c>.</param>
+/// <param name="Key">Ключ элемента: <c>group:…</c>, <c>set:…</c>, <c>cell:…|…</c>, <c>exclusion:…|…</c>, <c>groupExclusion:набор|группа</c>, <c>bundle:…</c>, <c>flag:ignoreConnectedMep</c>.</param>
 /// <param name="Label">Что это, для пользователя: «набор «Стены» (АР)».</param>
-/// <param name="Kind"><c>group</c>, <c>set</c>, <c>cell</c>, <c>exclusion</c> или <c>flag</c>.</param>
+/// <param name="Kind"><c>group</c>, <c>set</c>, <c>cell</c>, <c>exclusion</c>, <c>bundle</c> или <c>flag</c>.</param>
 public sealed record MergeConflict(string Key, string Label, string Kind);
 
 /// <param name="Merged">Результат; в конфликтующих элементах — вариант другого пользователя, кроме названных в <c>keepMine</c>.</param>
@@ -42,6 +42,9 @@ public static class ConfigurationMerge
             e => $"groupExclusion:{e.SetId:N}|{e.GroupId:N}", e => $"исключение {SetLabel(e.SetId)} × вся группа «{GroupName(e.GroupId)}»", "exclusion",
             keep, conflicts);
 
+        var bundles = Items(@base.ModelBundles, theirs.ModelBundles, mine.ModelBundles, b => $"bundle:{b.Id:N}", b => $"связка «{b.Name}»", "bundle",
+            keep, conflicts);
+
         var flag = theirs.IgnoreConnectedMep;
         if (mine.IgnoreConnectedMep != @base.IgnoreConnectedMep && mine.IgnoreConnectedMep != theirs.IgnoreConnectedMep)
         {
@@ -53,7 +56,7 @@ public static class ConfigurationMerge
         exclusions = exclusions.Where(e => ids.Contains(e.SetA) && ids.Contains(e.SetB)).ToList();
         var groupIds = groups.Select(g => g.Id).ToHashSet();
         groupExclusions = groupExclusions.Where(e => ids.Contains(e.SetId) && groupIds.Contains(e.GroupId)).ToList();
-        return new MergeResult(new ClashConfiguration(groups, sets, cells, exclusions, flag) { GroupExclusions = groupExclusions }, conflicts);
+        return new MergeResult(new ClashConfiguration(groups, sets, cells, exclusions, flag) { GroupExclusions = groupExclusions, ModelBundles = bundles }, conflicts);
     }
 
     // Группы в подписи — в порядке матрицы, как их видит пользователь.
