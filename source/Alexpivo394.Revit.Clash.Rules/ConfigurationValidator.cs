@@ -95,6 +95,13 @@ public static class ConfigurationValidator
         foreach (var exclusion in config.GroupExclusions.Where(e => !ids.Contains(e.SetId) || !groups.ContainsKey(e.GroupId)))
             problems.Add("Одно из исключений с группой ссылается на удалённый набор или группу");
 
+        // Модель связки не из части — не ошибка: она просто ни с чем не совпадёт, а веб покажет её как «модель не в части».
+        foreach (var bundle in config.ModelBundles.Where(b => string.IsNullOrWhiteSpace(b.Name)))
+            problems.Add("Связка без имени: укажите имя");
+        foreach (var duplicate in config.ModelBundles.Where(b => !string.IsNullOrWhiteSpace(b.Name))
+                     .GroupBy(b => b.Name.Trim().ToUpperInvariant()).Where(g => g.Count() > 1))
+            problems.Add($"Две связки с именем «{duplicate.Last().Name.Trim()}»");
+
         return problems;
     }
 

@@ -12,6 +12,12 @@ public sealed record SetPairExclusion(Guid SetA, Guid SetB);
 /// </summary>
 public sealed record SetGroupExclusion(Guid SetId, Guid GroupId);
 
+/// <summary>
+///     Связка моделей: элементы моделей одной связки друг с другом не проверяются, в том числе два элемента одной модели. С моделями
+///     вне связки и с моделями других связок — как обычно. Ключи моделей сравниваются точно.
+/// </summary>
+public sealed record ModelBundle(Guid Id, string Name, IReadOnlyList<string> ModelKeys);
+
 /// <summary>Конфигурация проверки: группы, их наборы, матрица групп, исключения.</summary>
 public sealed record ClashConfiguration(
     IReadOnlyList<SetGroup> Groups,
@@ -22,6 +28,28 @@ public sealed record ClashConfiguration(
 {
     /// <summary>Исключения «набор × вся группа». В JSON необязательны: конфигурация без них читается с пустым списком.</summary>
     public IReadOnlyList<SetGroupExclusion> GroupExclusions { get; init; } = [];
+
+    /// <summary>Связки моделей «не проверять между собой». В JSON необязательны: конфигурация без них читается с пустым списком.</summary>
+    public IReadOnlyList<ModelBundle> ModelBundles { get; init; } = [];
+
+    /// <summary>Входят ли обе модели (или одна и та же) хотя бы в одну общую связку.</summary>
+    public bool SameBundle(string modelA, string modelB)
+    {
+        foreach (var bundle in ModelBundles)
+        {
+            var a = false;
+            var b = false;
+            foreach (var key in bundle.ModelKeys)
+            {
+                a |= string.Equals(key, modelA, StringComparison.Ordinal);
+                b |= string.Equals(key, modelB, StringComparison.Ordinal);
+            }
+
+            if (a && b) return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     ///     Все исключённые пары наборов: явные и раскрытые из исключений с группой. Пара снимается с проверки, только если

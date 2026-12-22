@@ -55,6 +55,7 @@ public static class ConfigurationJson
         NotNull(config.Matrix, "matrix");
         NotNull(config.Exclusions, "exclusions");
         NotNull(config.GroupExclusions, "groupExclusions");
+        foreach (var bundle in NotNull(config.ModelBundles, "modelBundles")) NotNull(bundle.ModelKeys, "modelKeys");
         return config;
     }
 
